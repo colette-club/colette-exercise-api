@@ -23,6 +23,7 @@ defmodule Exercise.Communities.Activity do
     field :location, Geo.PostGIS.Geometry
     field :published_at, :utc_datetime_usec
     field :archived_at, :utc_datetime_usec
+    field :pinned, :boolean, default: false
 
     belongs_to :creator, User
     has_many :attendances, ActivityAttendance, where: [deleted_at: nil]

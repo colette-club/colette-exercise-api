@@ -33,6 +33,11 @@ defmodule ExerciseWeb.Schema do
       arg(:slug, non_null(:string))
       resolve(&Resolvers.Activities.get_activity/3)
     end
+
+    field :my_activities, list_of(:agenda_activity) do
+      arg(:user_id, :id)
+      resolve(&Resolvers.Agenda.my_activities/3)
+    end
   end
 
   mutation do
