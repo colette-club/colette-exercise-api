@@ -33,6 +33,12 @@ defmodule ExerciseWeb.Schema do
       arg(:slug, non_null(:string))
       resolve(&Resolvers.Activities.get_activity/3)
     end
+
+    field :popular_activities, list_of(:popular_activity) do
+      arg(:lat, :float)
+      arg(:lng, :float)
+      resolve(&Resolvers.Popular.popular_activities/3)
+    end
   end
 
   mutation do
