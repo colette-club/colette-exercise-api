@@ -25,6 +25,16 @@ defmodule ExerciseWeb.Schema.Types do
     field :attendance, :activity_attendance
   end
 
+  object :popular_activity do
+    field :id, non_null(:id)
+    field :title, non_null(:string)
+
+    field :attendance_count, non_null(:integer),
+      resolve: &ExerciseWeb.Resolvers.Popular.attendance_count/3
+
+    field :creator, :user, resolve: &ExerciseWeb.Resolvers.Popular.creator/3
+  end
+
   object :activity do
     field :id, non_null(:id)
     field :title, non_null(:string)
