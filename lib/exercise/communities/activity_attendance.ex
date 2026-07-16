@@ -10,6 +10,14 @@ defmodule Exercise.Communities.ActivityAttendance do
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
+  # Domain events publish this struct as their `aggregate` (see `Communities.Events`).
+  # Publishing enqueues an Oban job whose `args` (including `aggregate`) are JSON-encoded
+  # into a jsonb column — Postgrex defaults to Jason for that, so the struct must derive
+  # Jason.Encoder or the insert raises `Protocol.UndefinedError` the moment anything
+  # actually drains the job. The two associations are excluded: they're `NotLoaded`
+  # structs by default, which aren't JSON-encodable either.
+  @derive {Jason.Encoder,
+           only: [:id, :user_id, :activity_id, :deleted_at, :inserted_at, :updated_at]}
   schema "activity_attendances" do
     field :deleted_at, :utc_datetime_usec
 
