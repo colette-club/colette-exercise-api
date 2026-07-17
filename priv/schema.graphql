@@ -17,6 +17,9 @@ type RootMutationType {
 
   "Unregister the current member from an activity (frees a seat)."
   unregisterFromActivity(input: RegisterToActivityInput!): RegisterToActivityPayload
+
+  "Join the waiting list for a full activity."
+  joinWaitingList(input: JoinWaitingListInput!): JoinWaitingListPayload
 }
 
 type User {
@@ -29,12 +32,25 @@ type ActivityAttendance {
   activity: Activity!
 }
 
+type WaitingListEntry {
+  id: ID!
+  activity: Activity!
+}
+
 input RegisterToActivityInput {
+  activityId: ID!
+}
+
+input JoinWaitingListInput {
   activityId: ID!
 }
 
 type RegisterToActivityPayload {
   attendance: ActivityAttendance
+}
+
+type JoinWaitingListPayload {
+  waitingListEntry: WaitingListEntry
 }
 
 type Activity {
@@ -63,6 +79,12 @@ type Activity {
 
   "Remaining free seats (max_attendees - attendee_count, never negative)."
   remainingSpots: Int!
+
+  "The current viewer's active waiting list entry for this activity, or null."
+  viewerWaitingListEntry: WaitingListEntry
+
+  "Number of still-waiting entries on this activity's waiting list."
+  waitingListCount: Int!
 }
 
 """

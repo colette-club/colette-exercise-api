@@ -1,0 +1,111 @@
+// Colette exercise API — database schema, in DBML (https://dbml.dbdiagram.io/docs/).
+//
+// Paste this file into https://dbdiagram.io (Import > DBML, or the online editor) to
+// get an ER diagram. It's a hand-maintained snapshot of the domain tables — regenerate
+// it after schema-affecting migrations by re-introspecting the dev DB:
+//
+//   docker compose exec db psql -U postgres -d exercise_dev -c '\d <table>'
+//
+// Infra tables are intentionally excluded (not part of the domain model):
+// oban_jobs / oban_peers (Oban's own bookkeeping — used by both Oban instances, see
+// docs/ENGINEERING_GUIDE.md), schema_migrations (Ecto), spatial_ref_sys (PostGIS).
+
+Project colette_exercise_api {
+  database_type: 'PostgreSQL'
+  Note: '''
+    Colette is a senior activities club. Members register for activities; when an
+    activity is full, they can join its waiting list instead (see docs/DOMAIN.md).
+    All tables use binary_id (UUID) primary/foreign keys and utc_datetime_usec
+    timestamps, per docs/ENGINEERING_GUIDE.md.
+  '''
+}
+
+Table users {
+  id uuid [pk]
+  email varchar [not null, unique]
+  name varchar [not null]
+  archived_at timestamp [note: 'Soft-delete marker; nil = live.']
+  inserted_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  Note: 'A club member. Accounts.get_user/1 only returns non-archived users.'
+}
+
+Table activities {
+  id uuid [pk]
+  title varchar [not null]
+  slug varchar [not null, unique]
+  description text
+  starts_at timestamp [not null]
+  max_attendees integer [not null, note: '> 0']
+  price_amount integer [not null, default: 0, note: 'money amount']
+  price_currency varchar [not null, default: 'EUR', note: 'money currency']
+  postal_code varchar
+  creator_id uuid [note: 'on_delete: nilify_all — see Ref below']
+  published_at timestamp [note: 'nil = draft']
+  archived_at timestamp [note: 'soft-delete marker; nil = live']
+  inserted_at timestamp [not null]
+  updated_at timestamp [not null]
+  location geometry [note: 'geometry(Point, 4326) — WGS84, GIST-indexed']
+  attendee_count integer [not null, default: 0, note: 'DB-trigger maintained; never cast']
+
+  indexes {
+    location [type: gist]
+  }
+
+  Note: '''
+    An activity members can attend. "Visible" = published_at set (and in the past) and
+    not archived (Communities.Activities.Query.visible/1). "Full" = attendee_count >=
+    max_attendees — there is no full?/1 helper, see docs/DOMAIN.md.
+  '''
+}
+
+Table activity_attendances {
+  id uuid [pk]
+  user_id uuid [not null, note: 'on_delete: delete_all — see Ref below']
+  activity_id uuid [not null, note: 'on_delete: delete_all — see Ref below']
+  deleted_at timestamp [note: 'soft-delete marker; nil = active']
+  inserted_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (user_id, activity_id) [unique, name: 'one_active_attendance_per_member', note: 'partial: WHERE deleted_at IS NULL — allows re-registering after leaving']
+  }
+
+  Note: '''
+    A member's registration to an activity. Capacity is enforced inside this table's
+    insert changeset (prepare_changes + FOR UPDATE lock on the activity row) so
+    concurrent registrations can't overbook. Soft-deleting (leaving) frees a seat via a
+    DB trigger that recomputes activities.attendee_count, and publishes
+    Communities.Events.AttendanceDeleted.
+  '''
+}
+
+Table waiting_list_entries {
+  id uuid [pk]
+  user_id uuid [not null, note: 'on_delete: delete_all — see Ref below']
+  activity_id uuid [not null, note: 'on_delete: delete_all — see Ref below']
+  converted_at timestamp [note: 'nil = still waiting; set when the member registers']
+  inserted_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (user_id, activity_id) [unique, name: 'one_active_wait_per_member', note: 'partial: WHERE converted_at IS NULL — allows re-joining after converting']
+    activity_id [note: 'fan-out lookup for the async notification when a seat frees up']
+  }
+
+  Note: '''
+    A member's place on a full activity's waiting list. Joining requires the activity
+    to be full (Errors.NotFullError otherwise). A member leaves only by registering:
+    the entry is kept and converted_at is stamped (never deleted — kept for history).
+    When Communities.Events.AttendanceDeleted fires (a seat freed up),
+    Communities.NotifyWaitingListHandler notifies every still-waiting entry
+    asynchronously via an Oban worker on the app's :notifications queue.
+  '''
+}
+
+Ref: activities.creator_id > users.id [delete: set null]
+Ref: activity_attendances.user_id > users.id [delete: cascade]
+Ref: activity_attendances.activity_id > activities.id [delete: cascade]
+Ref: waiting_list_entries.user_id > users.id [delete: cascade]
+Ref: waiting_list_entries.activity_id > activities.id [delete: cascade]

@@ -17,12 +17,25 @@ defmodule ExerciseWeb.Schema.Types do
     field :activity, non_null(:activity), resolve: dataloader(GenericEcto)
   end
 
+  object :waiting_list_entry do
+    field :id, non_null(:id)
+    field :activity, non_null(:activity), resolve: dataloader(GenericEcto)
+  end
+
   input_object :register_to_activity_input do
+    field :activity_id, non_null(:id)
+  end
+
+  input_object :join_waiting_list_input do
     field :activity_id, non_null(:id)
   end
 
   object :register_to_activity_payload do
     field :attendance, :activity_attendance
+  end
+
+  object :join_waiting_list_payload do
+    field :waiting_list_entry, :waiting_list_entry
   end
 
   object :activity do
@@ -52,6 +65,19 @@ defmodule ExerciseWeb.Schema.Types do
     field :remaining_spots, non_null(:integer) do
       resolve(fn activity, _args, _resolution ->
         {:ok, max(activity.max_attendees - activity.attendee_count, 0)}
+      end)
+    end
+
+    @desc "The current viewer's active waiting list entry for this activity, or null."
+    field :viewer_waiting_list_entry, :waiting_list_entry do
+      resolve(&Resolvers.Activities.viewer_waiting_list_entry/3)
+    end
+
+    @desc "Number of still-waiting entries on this activity's waiting list."
+    field :waiting_list_count, non_null(:integer) do
+      resolve(fn activity, _args, _resolution ->
+        alias Exercise.Communities
+        {:ok, Communities.waiting_count(activity)}
       end)
     end
   end

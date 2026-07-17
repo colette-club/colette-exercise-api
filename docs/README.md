@@ -11,6 +11,8 @@ You build **one** feature end to end (backend + frontend); your task is under
 - [`GRAPHQL.md`](GRAPHQL.md) — Absinthe resolvers, auth, the `Exercise.Errors` error model,
   Dataloader (no N+1).
 - [`API.md`](API.md) — frontend conventions and how the two repos talk.
+- [`schema.dbml`](schema.dbml) — the database schema in DBML; paste it into
+  [dbdiagram.io](https://dbdiagram.io) for an ER diagram.
 - [`tasks/`](tasks/) — `waiting-list.md`, the feature to build.
 
 ## Repo layout

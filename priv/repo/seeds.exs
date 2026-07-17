@@ -1,6 +1,7 @@
 alias Exercise.Accounts.User
 alias Exercise.Communities.Activity
 alias Exercise.Communities.ActivityAttendance
+alias Exercise.Communities.WaitingListEntry
 alias Exercise.Repo
 
 now = DateTime.utc_now()
@@ -138,6 +139,13 @@ _archived =
     description: "Four-part harmony for the season — now wrapped up."
   })
 
+# --- Waiting list entries (on the full "Sold-out Yoga" activity) ---
+
+for member <- Enum.take(members, 5) do
+  Repo.insert!(%WaitingListEntry{user_id: member.id, activity_id: full.id})
+end
+
 IO.puts(
-  "Seeded: 1 organiser, #{length(members)} members, 6 upcoming activities + 1 draft + 1 archived."
+  "Seeded: 1 organiser, #{length(members)} members, 6 upcoming activities + 1 draft + 1 archived, " <>
+    "5 waiting list entries on sold-out-yoga."
 )
