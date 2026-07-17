@@ -46,6 +46,34 @@ defmodule ExerciseWeb.Schema.Queries.ActivityTest do
                query_gql(variables: %{slug: "pottery"})
     end
 
+    test "waitingListCount returns the number of still-waiting entries" do
+      activity = insert(:activity, slug: "wait-count", max_attendees: 1)
+      insert(:activity_attendance, activity: activity)
+      insert(:waiting_list_entry, activity: activity)
+
+      data = query_gql(variables: %{slug: "wait-count"})
+      assert data["data"]["activity"]["waitingListCount"] == 1
+    end
+
+    test "viewerWaitingListEntry returns the viewer's active entry, or null" do
+      activity = insert(:activity, slug: "wl-viewer", max_attendees: 1)
+      insert(:activity_attendance, activity: activity)
+      viewer = insert(:user)
+
+      insert(:waiting_list_entry, activity: activity, user: viewer)
+
+      assert %{"data" => %{"activity" => %{"viewerWaitingListEntry" => %{"id" => _}}}} =
+               query_gql(current_user: viewer, variables: %{slug: "wl-viewer"})
+
+      other = insert(:user)
+
+      assert %{"data" => %{"activity" => %{"viewerWaitingListEntry" => nil}}} =
+               query_gql(current_user: other, variables: %{slug: "wl-viewer"})
+
+      assert %{"data" => %{"activity" => %{"viewerWaitingListEntry" => nil}}} =
+               query_gql(variables: %{slug: "wl-viewer"})
+    end
+
     test "participants lists the registered members, excluding those who have left" do
       activity = insert(:activity, slug: "pottery")
       alice = insert(:user, name: "Alice")
